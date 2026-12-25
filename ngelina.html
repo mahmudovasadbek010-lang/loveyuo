@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Я люблю тебя</title>
+  <script src="https://telegram.org"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #000000;
+      overflow: hidden;
+      height: 100vh;
+      font-family: 'Courier New', Courier, monospace;
+      color: #fff;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .code-window {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(94%, 410px);
+      background: rgba(14, 12, 18, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      padding: 10px 14px 12px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.95);
+      z-index: 10;
+    }
+    .window-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      padding-bottom: 7px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .dots {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; }
+    .dot.red { background: #ff5f56; }
+    .dot.yellow { background: #ffbd2e; }
+    .dot.green { background: #27c93f; }
+    .window-title {
+      margin-left: 8px;
+      font-size: 11.5px;
+      color: #9e96ad;
+    }
+    .close-icon {
+      color: #6e677a;
+      font-size: 13px;
+      line-height: 1;
+    }
+    .code-viewport {
+      height: 78px;
+      overflow: hidden;
+      position: relative;
+    }
+    .code-scroll {
+      font-size: 10.5px;
+      line-height: 1.48;
+      color: #d8cee8;
+      white-space: pre;
+      will-change: transform;
+    }
+    .ln { color: #524a61; display: inline-block; width: 22px; user-select: none; }
+    .kw { color: #ff79c6; }
+    .fn { color: #8be9fd; }
+    .num { color: #bd93f9; }
+    .str { color: #f1fa8c; }
+  </style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+
+<div class="code-window">
+  <div class="window-header">
+    <div class="dots">
+      <span class="dot red"></span>
+      <span class="dot yellow"></span>
+      <span class="dot green"></span>
+      <span class="window-title">bloom.py — main()</span>
+    </div>
+    <span class="close-icon">✕</span>
+  </div>
+  <div class="code-viewport">
+    <div class="code-scroll" id="codeScroll"></div>
+  </div>
+</div>
+
+<script>
+  try {
+    if (window.Telegram && window.Telegram.WebApp) {
+      window.Telegram.WebApp.expand();
+    }
+  } catch (e) {}
+
+  const rawCode = [
+    '<span class="ln">1</span><span class="kw">import</span> math, time',
+    '<span class="ln">2</span>WORD = <span class="str">"я люблю тебя*"</span>',
+    '<span class="ln">3</span>LAYERS = [<span class="num">5</span>, <span class="num">7</span>, <span class="num">8</span>, <span class="num">9</span>]',
+    '<span class="ln">4</span>',
+    '<span class="ln">5</span><span class="kw">def</span> <span class="fn">petal</span>(layer, i, u, v, bloom):',
+    '<span class="ln">6</span>    k, length = LAYERS[layer]',
+    '<span class="ln">7</span>    phi = <span class="num">2</span> * math.pi * i / k + layer * <span class="num">0.07</span>',
+    '<span class="ln">8</span>    tilt = <span class="fn">mix</span>(<span class="num">0.06</span>, <span class="num">0.30</span> + layer * <span class="num">0.21</span>, <span class="fn">ease</span>(bloom))',
+    '<span class="ln">9</span>    a = tilt + <span class="fn">curl</span>(u, layer) * u * u',
+    '<span class="ln">10</span>   width = length * math.<span class="fn">sin</span>(math.pi * u) ** <span class="num">0.75</span>',
+    '<span class="ln">11</span>   <span class="kw">return</span> <span class="fn">rotate</span>(phi, <span class="fn">along</span>(u * length, a), v * width)',
+    '<span class="ln">12</span>',
+    '<span class="ln">13</span><span class="kw">def</span> <span class="fn">shade</span>(normal, light=(-<span class="num">0.45</span>, -<span class="num">0.70</span>, <span class="num">0.55</span>)):',
+    '<span class="ln">14</span>   diffuse = <span class="fn">max</span>(<span class="num">0.0</span>, <span class="fn">dot</span>(normal, light))',
+    '<span class="ln">15</span>   <span class="kw">return</span> <span class="num">0.10</span> + <span class="num">0.78</span> * diffuse + rim',
+    '<span class="ln">16</span>',
+    '<span class="ln">17</span><span class="kw">def</span> <span class="fn">render</span>(screen, t):',
+    '<span class="ln">18</span>   bloom = <span class="fn">ease</span>(t / <span class="num">7.5</span>)',
+    '<span class="ln">19</span>   <span class="kw">for</span> layer, (k, _) <span class="kw">in</span> <span class="fn">enumerate</span>(LAYERS):',
+    '<span class="ln">20</span>       <span class="kw">for</span> i <span class="kw">in</span> <span class="fn">range</span>(k):',
+    '<span class="ln">21</span>           <span class="kw">for</span> u, v <span class="kw">in</span> <span class="fn">grid</span>(<span class="num">16</span>, <span class="num">13</span>):',
+    '<span class="ln">22</span>               p, n = <span class="fn">petal</span>(layer, i, u, v, bloom)',
+    '<span class="ln">23</span>               x, y, depth = <span class="fn">project</span>(p, yaw=t * <span class="num">0.18</span>)',
+    '<span class="ln">24</span>               <span class="kw">if</span> depth &lt; zbuf[y][x]:',
+    '<span class="ln">25</span>                   zbuf[y][x] = depth',
+    '<span class="ln">26</span>                   ch = WORD[(x + y * <span class="num">3</span>) % <span class="fn">len</span>(WORD)]',
+    '<span class="ln">27</span>                   screen.<span class="fn">put</span>(x, y, ch, <span class="fn">pink</span>(<span class="fn">shade</span>(n)))',
+    '<span class="ln">28</span>   screen.<span class="fn">glow</span>(radius=<span class="num">5</span>, strength=<span class="num">0.55</span>)',
+    '<span class="ln">29</span>',
+    '<span class="ln">35</span>   p.vx += <span class="num">20</span> * dt',
+    '<span class="ln">36</span>   p.x += p.vx * dt',
+    '<span class="ln">37</span>   p.y += math.<span class="fn">sin</span>(t * <span class="num">1.5</span> + p.phase) * <span class="num">10</span> * dt',
+    '<span class="ln">38</span>   p.<span class="fn">fade</span>(<span class="num">3.5</span>)',
+    '<span class="ln">40</span><span class="kw">def</span> <span class="fn">main</span>():',
+    '<span class="ln">41</span>   screen = <span class="fn">Screen</span>(title=<span class="str">"я люблю тебя*"</span>)',
+    '<span class="ln">42</span>   <span class="kw">while</span> screen.open:',
+    '<span class="ln">43</span>       t = screen.time % <span class="num">26</span>',
+    '<span class="ln">44</span>       <span class="fn">render</span>(screen, t) <span class="kw">if</span> t &lt; <span class="num">19.5</span> <span class="kw">else</span> <span class="fn">dissolve</span>(screen)',
+    '<span class="ln">45</span>       screen.<span class="fn">flip</span>(fps=<span class="num">60</span>)'
+  ];
+
+  const codeScroll = document.getElementById('codeScroll');
+  codeScroll.innerHTML = rawCode.join('\n') + '\n\n' + rawCode.slice(0, 8).join('\n');
+
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+
+  const WORD = "я люблю тебя*";
+  const LAYERS = [
+    { k: 5, len: 0.45, baseTilt: 0.14, openTilt: 0.46, curl: 0.56 },
+    { k: 6, len: 0.68, baseTilt: 0.22, openTilt: 0.76, curl: 0.50 },
+    { k: 7, len: 0.88, baseTilt: 0.30, openTilt: 1.06, curl: 0.42 },
+    { k: 8, len: 1.04, baseTilt: 0.38, openTilt: 1.32, curl: 0.36 }
+  ];
+
+  const lx = -0.52, ly = -0.68, lz = 0.52;
+  const lLen = Math.hypot(lx, ly, lz);
+  const light = [lx / lLen, ly / lLen, lz / lLen];
+
+  let w, h, cols, rows, cellW, cellH, cx, cy, scale;
+  let zbuf, shadeBuf, typeBuf, petalIdBuf;
+  let particles = [];
+  let inDissolve = false;
+
+  function resize() {
+    w = canvas.width = Math.max(1, window.innerWidth);
+    h = canvas.height = Math.max(1, window.innerHeight);
+    cellW = 6.2;
+    cellH = 10.2;
+    cols = Math.ceil(w / cellW);
+    rows = Math.ceil(h / cellH);
+    cx = cols / 2;
+    cy = rows * 0.41;
+    scale = Math.min(w * 0.44, h * 0.34);
+
+    const size = cols * rows;
+    zbuf = new Float32Array(size);
+    shadeBuf = new Float32Array(size);
+    typeBuf = new Uint8Array(size);
+    petalIdBuf = new Int16Array(size);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function ease(x) {
+    const c = Math.max(0, Math.min(1, x));
+    return c * c * (3 - 2 * c);
+  }
+
+  function mix(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function project(px, py, pz, yaw, pitch) {
+    const cyaw = Math.cos(yaw), syaw = Math.sin(yaw);
+    const x1 = px * cyaw + pz * syaw;
+    const z1 = -px * syaw + pz * cyaw;
+
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const y2 = py * cp - z1 * sp;
+    const z2 = py * sp + z1 * cp;
+
+    const sx = Math.round(cx + (x1 * scale) / cellW);
+    const sy = Math.round(cy + (y2 * scale) / cellH);
+    return { sx, sy, depth: -z2 };
+  }
+
+  function renderFlowerToBuffer(t) {
+    zbuf.fill(Infinity);
+    shadeBuf.fill(0);
+    typeBuf.fill(0);
+    petalIdBuf.fill(-1);
+
+    const bloom = ease(t / 7.5);
+    const yaw = t * 0.18;
+    const pitch = 0.72 + Math.sin(t * 0.22) * 0.05;
+
+    for (let s = 0; s < 42; s++) {
+      const a = s * 2.39996;
+      const rad = 0.02 + Math.sqrt(s / 42) * 0.11 * (0.45 + 0.55 * bloom);
+      const px = Math.cos(a) * rad;
+      const pz = Math.sin(a) * rad;
+      const py = -0.05 - (1 - rad / 0.13) * 0.06;
+
+      const pr = project(px, py, pz, yaw, pitch);
+      if (pr.sx >= 0 && pr.sx < cols && pr.sy >= 0 && pr.sy < rows) {
+        const idx = pr.sy * cols + pr.sx;
+        if (pr.depth < zbuf[idx]) {
+          zbuf[idx] = pr.depth;
+          shadeBuf[idx] = 0.75;
+          typeBuf[idx] = 2;
+          petalIdBuf[idx] = 999;
+        }
+      }
+    }
+
+    const uSteps = 32;
+    const vSteps = 26;
+
+    for (let layer = 0; layer < LAYERS.length; layer++) {
+      const cfg = LAYERS[layer];
+      const layerBloom = ease((t - layer * 0.45) / 6.8);
+
+      for (let i = 0; i < cfg.k; i++) {
+        const pid = layer * 20 + i + 1;
+        const phi = (2 * Math.PI * i) / cfg.k + layer * 0.45;
+        const cphi = Math.cos(phi);
+        const sphi = Math.sin(phi);
+
+        const tilt = mix(cfg.baseTilt, cfg.openTilt, layerBloom);
+
+        for (let iu = 0; iu <= uSteps; iu++) {
+          const u = iu / uSteps;
+          const len = cfg.len * (0.35 + 0.65 * layerBloom);
+          const rDist = u * len;
+
+          const angle = tilt + cfg.curl * u * u * (0.5 + 0.5 * layerBloom);
+          const localR = Math.sin(angle) * rDist;
+          const localY = -Math.cos(angle) * rDist;
+
+          const halfW = len * 0.58 * Math.pow(Math.sin(Math.PI * Math.min(0.98, u * 0.92 + 0.06)), 0.72);
+
+          const ny0 = Math.sin(angle);
+          const nr0 = Math.cos(angle);
+
+          for (let iv = 0; iv <= vSteps; iv++) {
+            const v = (iv / vSteps) * 2 - 1;
+
+            const cup = (1 - v * v) * 0.09 * len;
+            const r = localR - cup;
+            const py = localY - v * v * 0.04 * len;
+            const tang = v * halfW;
+
+            const px = r * cphi - tang * sphi;
+            const pz = r * sphi + tang * cphi;
+
+            const nx = (nr0 * cphi - v * 0.45 * sphi);
+            const ny = ny0;
+            const nz = (nr0 * sphi + v * 0.45 * cphi);
+            const nLen = Math.hypot(nx, ny, nz) || 1;
+
+            const dot = Math.max(0, (nx * light[0] + ny * light[1] + nz * light[2]) / nLen);
+            const edgeRim = Math.pow(u, 3.2) * 0.45 + Math.pow(Math.abs(v), 3.5) * 0.25;
+            const baseShadow = Math.pow(u, 0.75);
+
+            const sh = Math.min(1, (0.06 + 0.68 * dot + edgeRim) * baseShadow);
+
+            const pr = project(px, py, pz, yaw, pitch);
+            if (pr.sx >= 0 && pr.sx < cols && pr.sy >= 0 && pr.sy < rows) {
+              const idx = pr.sy * cols + pr.sx;
+              if (pr.depth < zbuf[idx]) {
+                zbuf[idx] = pr.depth;
+                shadeBuf[idx] = sh;
+                typeBuf[idx] = 1;
+                petalIdBuf[idx] = pid;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    for (let y = 1; y < rows - 1; y++) {
+      for (let x = 1; x < cols - 1; x++) {
+        const idx = y * cols + x;
+        const pid = petalIdBuf[idx];
+        if (pid <= 0) continue;
+
+        let occlusion = 0;
+        for (let dy = -2; dy <= 2; dy++) {
+          for (let dx = -2; dx <= 2; dx++) {
+            const nx = x + dx, ny = y + dy;
+            if (nx < 0 || nx >= cols || ny < 0 || ny >= rows) continue;
+            const nIdx = ny * cols + nx;
+            const nPid = petalIdBuf[nIdx];
+            if (nPid > 0 && nPid !== pid && zbuf[nIdx] < zbuf[idx] - 0.025) {
+              occlusion += 1;
+            }
+          }
+        }
+        if (occlusion > 0) {
+          const shadowFactor = Math.max(0.08, 1 - occlusion * 0.085);
+          shadeBuf[idx] *= shadowFactor;
+        }
+      }
+    }
+  }
+
+  function getRoseTextColor(sh, alpha) {
+    if (sh > 0.78) {
+      const k = Math.min(1, (sh - 0.78) / 0.22);
+      const r = 255;
+      const g = Math.floor(175 + k * 80);
+      const b = Math.floor(215 + k * 40);
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    } else {
+      const k = sh / 0.78;
+      const r = Math.floor(42 + Math.pow(k, 0.85) * 213);
+      const g = Math.floor(5 + Math.pow(k, 2.1) * 145);
+      const b = Math.floor(24 + Math.pow(k, 1.3) * 185);
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+  }
+
+  function spawnDissolveParticles() {
+    particles = [];
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const idx = y * cols + x;
+        const kind = typeBuf[idx];
+        if (kind !== 0 && shadeBuf[idx] > 0.05) {
+          const ch = WORD[(x + y * 3) % WORD.length];
+          particles.push({
+            x: x * cellW + cellW / 2,
+            y: y * cellH + cellH / 2,
+            vx: 6 + Math.random() * 22,
+            vy: (Math.random() - 0.5) * 8,
+            phase: Math.random() * Math.PI * 2,
+            alpha: 1,
+            sh: shadeBuf[idx],
+            isCenter: kind === 2,
+            ch: ch
+          });
+        }
+      }
+    }
+  }
+
+  let startTime = performance.now();
+  let lastFrame = startTime;
+
+  function animate(now) {
+    const dt = Math.min(0.05, (now - lastFrame) / 1000);
+    lastFrame = now;
+
+    const elapsed = (now - startTime) / 1000;
+    const t = elapsed % 26;
+
+    const scrollProgress = (t / 26) * 280;
+    codeScroll.style.transform = `translateY(-${scrollProgress}px)`;
+
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.font = 'bold 9.5px "Courier New", Courier, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    if (t < 19.5) {
+      inDissolve = false;
+      renderFlowerToBuffer(t);
+
+      ctx.shadowColor = 'rgba(255, 45, 145, 0.65)';
+      ctx.shadowBlur = 6;
+
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          const idx = y * cols + x;
+          const kind = typeBuf[idx];
+          if (kind === 0) continue;
+
+          const sh = shadeBuf[idx];
+          if (sh < 0.04) continue;
+
+          const ch = WORD[(x + y * 3) % WORD.length];
+          const px = x * cellW + cellW / 2;
+          const py = y * cellH + cellH / 2;
+
+          if (kind === 2) {
+            ctx.fillStyle = 'rgb(215, 225, 130)';
+          } else {
+            ctx.fillStyle = getRoseTextColor(sh, 1);
+          }
+
+          ctx.fillText(ch, px, py);
+        }
+      }
+      ctx.shadowBlur = 0;
+    } else {
+      if (!inDissolve) {
+        inDissolve = true;
+        spawnDissolveParticles();
+      }
+
+      ctx.shadowColor = 'rgba(255, 45, 145, 0.5)';
+      ctx.shadowBlur = 5;
+
+      for (let p of particles) {
+        p.vx += 18 * dt;
+        p.x += p.vx * dt;
+        p.y += Math.sin(t * 1.5 + p.phase) * 9 * dt + p.vy * dt;
+        p.alpha -= dt / 3.8;
+
+        if (p.alpha <= 0) continue;
+
+        if (p.isCenter) {
+          ctx.fillStyle = `rgba(215, 225, 130, ${p.alpha})`;
+        } else {
+          ctx.fillStyle = getRoseTextColor(p.sh, p.alpha);
+        }
+        ctx.fillText(p.ch, p.x, p.y);
+      }
+      ctx.shadowBlur = 0;
+    }
+
+    requestAnimationFrame(animate);
+  }
+
+  requestAnimationFrame(animate);
+</script>
+</body>
+</html>
